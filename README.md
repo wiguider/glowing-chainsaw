@@ -1,23 +1,27 @@
 # Database Chat App
 
-Una webapp moderna che permette di chattare con il tuo database Supabase usando AI, costruita con React, CopilotKit e CrewAI.
+Una webapp moderna che permette di chattare con il tuo database Supabase usando AI, costruita con React, CopilotKit e un sistema multi-agente ispirato a CrewAI.
 
 ## Caratteristiche
 
-- Chat in linguaggio naturale con il tuo database
-- Interfaccia utente moderna e responsive
-- Integrazione con Supabase per il database
-- AI-powered query usando CopilotKit
-- Visualizzazione dei dati in tempo reale
-- Backend Express con supporto CrewAI
+- **Chat in linguaggio naturale** con il tuo database tramite AI
+- **Sistema multi-agente** ispirato a CrewAI con 3 agenti specializzati:
+  - Agent 1: Interpreta l'intento dell'utente
+  - Agent 2: Genera query SQL ottimizzate
+  - Agent 3: Interpreta e spiega i risultati
+- **Interfaccia utente moderna e responsive** con visualizzazione dati in tempo reale
+- **Integrazione Supabase** per database PostgreSQL
+- **Generazione automatica SQL** da linguaggio naturale
+- **Spiegazioni AI** dei risultati delle query
 
 ## Tech Stack
 
-- **Frontend**: React + Vite
-- **AI Chat**: CopilotKit
-- **Database**: Supabase
-- **Backend**: Express.js
-- **AI Orchestration**: CrewAI
+- **Frontend**: React 19 + Vite 7
+- **AI Chat**: CopilotKit 1.10
+- **Database**: Supabase (PostgreSQL)
+- **Backend**: Express.js 5
+- **AI Engine**: OpenAI GPT-4o-mini
+- **Multi-Agent System**: Custom CrewAI-inspired flow
 
 ## Prerequisiti
 
@@ -25,8 +29,10 @@ Prima di iniziare, assicurati di avere:
 
 - Node.js (v18 o superiore)
 - npm o yarn
-- Un account Supabase (gratuito)
-- (Opzionale) OpenAI API key per funzionalità AI avanzate
+- Un account Supabase (gratuito) - [Registrati qui](https://supabase.com)
+- **OpenAI API key** (RICHIESTA) - [Ottieni qui](https://platform.openai.com/api-keys)
+  - Necessaria per il sistema multi-agente AI
+  - Usata per interpretare query e generare SQL
 
 ## Installazione
 
@@ -60,10 +66,15 @@ cp .env.example .env
 Modifica il file `.env` e inserisci le tue credenziali:
 
 ```env
+# Supabase (REQUIRED)
 VITE_SUPABASE_URL=your_supabase_url_here
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
+
+# Server
 PORT=3001
-OPENAI_API_KEY=your_openai_api_key_here  # Opzionale
+
+# OpenAI (REQUIRED per query AI)
+OPENAI_API_KEY=your_openai_api_key_here
 ```
 
 ## Avvio dell'applicazione
@@ -94,43 +105,124 @@ L'applicazione sarà disponibile su:
 
 ```
 glowing-chainsaw/
-├── src/
+├── src/                          # Frontend React
 │   ├── components/
-│   │   ├── DatabaseChat.jsx      # Componente principale chat
+│   │   ├── DatabaseChat.jsx      # Componente principale chat + NL query
 │   │   └── DatabaseChat.css      # Stili componente chat
 │   ├── lib/
 │   │   └── supabaseClient.js     # Client Supabase
-│   ├── App.jsx                   # Componente principale app
+│   ├── App.jsx                   # Componente principale app + CopilotKit
 │   ├── App.css                   # Stili app
-│   └── main.jsx                  # Entry point
-├── server/
-│   └── index.js                  # Server Express + API
-├── .env.example                  # Esempio variabili d'ambiente
-├── package.json
-└── README.md
+│   └── main.jsx                  # Entry point React
+├── server/                       # Backend Express
+│   ├── index.js                  # Server Express + API endpoints
+│   └── aiAgents.js               # Sistema multi-agente AI (CrewAI-inspired)
+├── .env.example                  # Template variabili d'ambiente
+├── package.json                  # Dependencies e scripts
+├── vite.config.js                # Configurazione Vite
+└── README.md                     # Documentazione
 ```
+
+### File chiave:
+
+- **`server/aiAgents.js`**: Cuore del sistema AI
+  - `interpretIntent()` - Agent 1: Analisi intento
+  - `generateSQLQuery()` - Agent 2: Generazione SQL
+  - `interpretResults()` - Agent 3: Interpretazione risultati
+  - `executeAIFlow()` - Orchestrator principale del flow
+
+- **`src/components/DatabaseChat.jsx`**: UI principale
+  - Form per query in linguaggio naturale
+  - Visualizzazione risultati con interpretazione AI
+  - Integrazione con azioni CopilotKit
+
+- **`server/index.js`**: API backend
+  - Endpoint `/api/ai-query` per query AI
+  - Endpoint `/api/copilotkit` per chat integration
+  - Schema fetching da Supabase
 
 ## Come usare l'app
 
-1. **Visualizza le tabelle**: Alla sinistra vedrai l'elenco delle tabelle del tuo database
-2. **Seleziona una tabella**: Clicca su una tabella per visualizzarne i dati
-3. **Chatta con AI**: Usa la sidebar a destra per fare domande sui tuoi dati
-4. **Query naturali**: Chiedi cose come "Mostrami i dati della tabella users" o "Quanti record ci sono?"
+### Modalità 1: Selezione diretta tabella
+1. **Visualizza le tabelle**: Nella colonna sinistra vedi l'elenco delle tabelle
+2. **Clicca su una tabella**: Visualizza automaticamente tutti i record (max 100)
 
-## Funzionalità AI
+### Modalità 2: Query in linguaggio naturale (Form)
+1. **Usa il form** nella sezione sinistra sotto le tabelle
+2. **Scrivi una query** in italiano, ad esempio:
+   - "Mostra tutti i record dalla tabella users"
+   - "Conta i record nella tabella orders"
+   - "Trova tutti gli utenti con età maggiore di 25"
+3. **Clicca "Esegui"** e l'AI elaborerà la richiesta
 
-L'app usa CopilotKit per fornire:
-- Query in linguaggio naturale
-- Suggerimenti intelligenti
-- Interpretazione dei risultati
-- Assistenza contestuale
+### Modalità 3: Chat AI (Sidebar)
+1. **Apri la sidebar** CopilotKit a destra
+2. **Chatta liberamente** con il database
+3. **L'AI capirà** la tua richiesta, genererà SQL ed eseguirà la query
+
+## Sistema Multi-Agente AI (CrewAI-inspired)
+
+L'applicazione implementa un sistema di agenti AI che collaborano per elaborare le tue richieste:
+
+### Flow di elaborazione:
+```
+Richiesta utente
+    ↓
+[Agent 1] Intent Interpreter
+    → Analizza cosa vuoi fare
+    → Identifica tabelle coinvolte
+    → Estrae filtri e condizioni
+    ↓
+[Agent 2] SQL Generator
+    → Genera query PostgreSQL ottimizzata
+    → Applica best practices di sicurezza
+    → Limita risultati e gestisce edge cases
+    ↓
+[Agent 3] Results Interpreter
+    → Esegue la query su Supabase
+    → Analizza i risultati
+    → Fornisce spiegazione in linguaggio naturale
+    ↓
+Risposta all'utente + Dati visualizzati
+```
+
+### Funzionalità AI avanzate:
+- **Comprensione contestuale**: L'AI capisce il database schema
+- **Generazione SQL sicura**: Solo SELECT queries, protezione SQL injection
+- **Spiegazioni dettagliate**: Ogni query viene spiegata in italiano
+- **Gestione errori intelligente**: Suggerimenti quando qualcosa va storto
 
 ## API Endpoints
 
-- `GET /health` - Health check
-- `GET /api/tables` - Lista tutte le tabelle
-- `POST /api/query` - Esegue una query su una tabella
-- `POST /api/copilotkit` - Endpoint per CopilotKit
+- `GET /health` - Health check del server
+- `GET /api/tables` - Lista tutte le tabelle e schema del database
+- `POST /api/query` - Esegue una query diretta su una tabella specifica
+- `POST /api/ai-query` - **Nuovo!** Esegue query in linguaggio naturale tramite sistema multi-agente
+- `POST /api/copilotkit` - Endpoint per integrazione CopilotKit chat
+
+### Esempio API ai-query
+
+```bash
+curl -X POST http://localhost:3001/api/ai-query \
+  -H "Content-Type: application/json" \
+  -d '{"query": "Mostra tutti i record dalla tabella users"}'
+```
+
+Risposta:
+```json
+{
+  "success": true,
+  "intent": {...},
+  "sql": "SELECT * FROM users LIMIT 100",
+  "sqlExplanation": "Query che seleziona tutti i record...",
+  "data": [...],
+  "interpretation": "Ho trovato 42 utenti nel database...",
+  "metadata": {
+    "rowCount": 42,
+    "estimatedRows": 50
+  }
+}
+```
 
 ## Sviluppo
 
@@ -163,15 +255,27 @@ Controlla che la porta 3001 non sia già in uso:
 lsof -i :3001
 ```
 
-## Prossimi miglioramenti
+## Stato Implementazione
 
-- [ ] Integrazione completa CrewAI per query complesse
-- [ ] Supporto per query SQL personalizzate
-- [ ] Export dei risultati in CSV/JSON
-- [ ] Grafici e visualizzazioni dei dati
-- [ ] Autenticazione utenti
-- [ ] Storico delle query
-- [ ] Query salvate/preferiti
+### Completato ✅
+- [x] **Sistema multi-agente** ispirato a CrewAI per query complesse
+- [x] **Generazione automatica SQL** da linguaggio naturale
+- [x] **Interpretazione intelligente** dei risultati con AI
+- [x] **Query in linguaggio naturale** tramite form e chat
+- [x] **Integrazione CopilotKit** con sidebar interattiva
+
+### Roadmap Futuri Miglioramenti 🚀
+
+- [ ] **Query SQL avanzate**: Support per JOIN, aggregazioni complesse, subquery
+- [ ] **Export dati**: Esportazione risultati in CSV/JSON/Excel
+- [ ] **Visualizzazioni**: Grafici automatici dai dati (chart.js integration)
+- [ ] **Autenticazione**: Sistema login utenti con Supabase Auth
+- [ ] **Storico query**: Salvataggio e recupero query precedenti
+- [ ] **Query preferite**: Bookmark delle query più usate
+- [ ] **Database multipli**: Supporto per connettere più database
+- [ ] **Query scheduling**: Esecuzione automatica query programmate
+- [ ] **Notifiche**: Alert quando i dati cambiano
+- [ ] **Colaborazione**: Condivisione query tra team members
 
 ## Contribuire
 
