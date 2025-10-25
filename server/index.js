@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { CopilotRuntime, OpenAIAdapter } from '@copilotkit/runtime';
+import { executeAIFlow, validateQuery } from './aiAgents.js';
 
 dotenv.config();
 
@@ -19,20 +20,13 @@ const supabase = createClient(
   process.env.VITE_SUPABASE_ANON_KEY
 );
 
-// Database query function
-async function queryDatabase(query) {
-  try {
-    // Parse the natural language query to SQL
-    // This is a simplified version - in production you'd use CrewAI here
-    const { data, error } = await supabase.rpc('execute_query', { query_text: query });
+// Initialize OpenAI Adapter for CopilotKit
+const openaiAdapter = new OpenAIAdapter({
+  apiKey: process.env.OPENAI_API_KEY
+});
 
-    if (error) throw error;
-    return data;
-  } catch (error) {
-    console.error('Database query error:', error);
-    throw error;
-  }
-}
+// Initialize CopilotKit Runtime
+const copilotRuntime = new CopilotRuntime();
 
 // Get database schema
 async function getDatabaseSchema() {
@@ -61,7 +55,33 @@ async function getDatabaseSchema() {
   }
 }
 
-// CopilotKit endpoint
+// AI-powered natural language query endpoint
+app.post('/api/ai-query', async (req, res) => {
+  try {
+    const { query } = req.body;
+
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ error: 'Query is required' });
+    }
+
+    // Get database schema
+    const schema = await getDatabaseSchema();
+
+    // Execute AI flow (CrewAI-inspired multi-agent system)
+    const result = await executeAIFlow(query, schema, supabase);
+
+    res.json(result);
+  } catch (error) {
+    console.error('AI Query error:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message,
+      suggestion: 'Si è verificato un errore. Verifica che la chiave OpenAI API sia configurata.'
+    });
+  }
+});
+
+// CopilotKit endpoint - handles chat interactions
 app.post('/api/copilotkit', async (req, res) => {
   try {
     const { messages } = req.body;
@@ -69,27 +89,65 @@ app.post('/api/copilotkit', async (req, res) => {
     // Get database schema for context
     const schema = await getDatabaseSchema();
 
-    // Create system message with schema context
-    const systemMessage = {
-      role: 'system',
-      content: `You are a helpful database assistant. You can help users query their Supabase database.
+    // Extract the last user message
+    const lastMessage = messages && messages.length > 0
+      ? messages[messages.length - 1]
+      : null;
 
-Database Schema:
-${JSON.stringify(schema, null, 2)}
+    if (!lastMessage || lastMessage.role !== 'user') {
+      return res.json({
+        role: 'assistant',
+        content: 'Ciao! Sono il tuo assistente per il database. Chiedimi qualsiasi cosa sui tuoi dati!'
+      });
+    }
 
-When users ask questions about their data, help them formulate queries and interpret results.`
-    };
+    const userQuery = lastMessage.content;
 
-    // Here you would integrate CrewAI for more sophisticated query planning
-    // For now, we'll use a simple approach
+    // Check if this is a database query request
+    const isDatabaseQuery = userQuery.toLowerCase().includes('mostra') ||
+                           userQuery.toLowerCase().includes('cerca') ||
+                           userQuery.toLowerCase().includes('trova') ||
+                           userQuery.toLowerCase().includes('quanti') ||
+                           userQuery.toLowerCase().includes('conta') ||
+                           userQuery.toLowerCase().includes('elenca') ||
+                           userQuery.toLowerCase().includes('dammi');
 
-    res.json({
-      response: 'Database chat is ready. Ask me anything about your data!',
-      schema
+    if (isDatabaseQuery) {
+      // Execute AI flow for database queries
+      const result = await executeAIFlow(userQuery, schema, supabase);
+
+      if (result.success) {
+        return res.json({
+          role: 'assistant',
+          content: result.interpretation,
+          metadata: {
+            sql: result.sql,
+            sqlExplanation: result.sqlExplanation,
+            rowCount: result.metadata.rowCount,
+            data: result.data
+          }
+        });
+      } else {
+        return res.json({
+          role: 'assistant',
+          content: `Mi dispiace, non sono riuscito a elaborare la tua richiesta. ${result.suggestion || ''}`
+        });
+      }
+    }
+
+    // For general questions, provide schema information
+    const tablesList = Object.keys(schema).join(', ');
+    return res.json({
+      role: 'assistant',
+      content: `Posso aiutarti a esplorare il tuo database. Le tabelle disponibili sono: ${tablesList}. Prova a chiedermi qualcosa come "Mostra tutti i record dalla tabella X" o "Quanti record ci sono in Y?"`
     });
+
   } catch (error) {
     console.error('CopilotKit error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({
+      role: 'assistant',
+      content: 'Si è verificato un errore. Riprova più tardi.'
+    });
   }
 });
 
